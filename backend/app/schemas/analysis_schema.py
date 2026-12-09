@@ -32,6 +32,9 @@ class ProjectMilestone(BaseModel):
 class ClarificationQuestion(BaseModel):
     question: str
     reason: str
+    current_information: str
+    missing_information: str
+    priority: str
 
 
 class RequirementAnalysis(BaseModel):
