@@ -95,6 +95,7 @@ function App() {
 
  
   const [clarificationSessionId, setClarificationSessionId] = useState(null)
+  const [clarificationAnswers, setClarificationAnswers] = useState({})
   const [clarificationUpdateCount, setClarificationUpdateCount] = useState(0)
   const MAX_CLARIFICATION_UPDATES = 2
 
