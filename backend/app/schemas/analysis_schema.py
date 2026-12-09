@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List
 
 
@@ -52,4 +52,5 @@ class RequirementAnalysis(BaseModel):
 
     milestones: List[ProjectMilestone]
 
-    clarification_questions: List[ClarificationQuestion]
+    # Some model responses may omit this optional section. Treat omission as no questions.
+    clarification_questions: List[ClarificationQuestion] = Field(default_factory=list)
