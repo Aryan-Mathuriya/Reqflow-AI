@@ -191,6 +191,10 @@ function App() {
 
 
 
+      if (!data.analysis || typeof data.analysis !== 'object') throw new Error('The server returned no analysis content. Please try again.')
+      setAnalysis(data.analysis)
+      setSelectedAnalysisId(data.analysis_id ?? null)
+
        setClarificationSessionId(data.analysis_id ?? null)
       setClarificationUpdateCount(0)
       setClarificationAnswers({})
@@ -249,6 +253,11 @@ function App() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Unable to update the analysis.')
  
+      if (!data.analysis || typeof data.analysis !== 'object') throw new Error('The server returned no updated analysis content. Please try again.')
+      setAnalysis(data.analysis)
+      setSelectedAnalysisId(data.analysis_id ?? null)
+      setClarificationSessionId(data.analysis_id ?? clarificationSessionId)
+
       setClarificationUpdateCount((previous) => {
         const next = Math.min(previous + 1, MAX_CLARIFICATION_UPDATES)
         if (clarificationSessionId) localStorage.setItem(`reqflow_clarification_updates_${clarificationSessionId}`, String(next))
@@ -314,6 +323,10 @@ function App() {
       }
 
 
+
+      if (!data.analysis || typeof data.analysis !== 'object') throw new Error('The document response contained no analysis content. Please try again.')
+      setAnalysis(data.analysis)
+      setSelectedAnalysisId(data.analysis_id ?? null)
 
        setClarificationSessionId(data.analysis_id ?? null)
       setClarificationUpdateCount(0)
@@ -515,6 +528,11 @@ function App() {
       if (!response.ok) throw new Error(data.detail || 'Unable to open saved analysis.')
 
  
+      const savedAnalysis = data.analysis?.analysis_data
+      if (!savedAnalysis || typeof savedAnalysis !== 'object') throw new Error('This saved record contains no readable analysis content.')
+      setAnalysis(savedAnalysis)
+      setSelectedAnalysisId(analysisId)
+
       setClarificationSessionId(analysisId)
       setClarificationUpdateCount(Math.min(Number(localStorage.getItem(`reqflow_clarification_updates_${analysisId}`) || 0), MAX_CLARIFICATION_UPDATES))
       setClarificationAnswers({})
