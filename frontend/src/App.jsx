@@ -76,6 +76,7 @@ function App() {
   const [selectedFile, setSelectedFile] = useState(null)
 
   const [uploading, setUploading] = useState(false)
+  const [refining, setRefining] = useState(false)
 
   const [downloading, setDownloading] = useState(false)
 
