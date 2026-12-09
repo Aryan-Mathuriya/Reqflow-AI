@@ -93,6 +93,9 @@ function App() {
 
   const [statsError, setStatsError] = useState('')
 
+  const [clarificationAnswers, setClarificationAnswers] = useState({})
+  const [refining, setRefining] = useState(false)
+
 
 
   useEffect(() => {
@@ -208,6 +211,49 @@ function App() {
   }
 
 
+
+  // Re-run analysis using answers supplied to clarification questions
+  const handleApplyClarifications = async () => {
+    const answered = (analysis?.clarification_questions || [])
+      .map((item, index) => ({
+        question: item.question,
+        answer: (clarificationAnswers[index] || '').trim(),
+      }))
+      .filter((item) => item.answer)
+
+    if (!answered.length) {
+      setError('Please answer at least one clarification question before updating the analysis.')
+      return
+    }
+
+    const clarificationContext = answered.map((item, index) =>
+      `Clarification ${index + 1}: ${item.question}\nClient answer: ${item.answer}`
+    ).join('\n\n')
+
+    const updatedRequirements = `${requirements}\n\nCLIENT CLARIFICATION ANSWERS\nTreat these answers as confirmed client input. Update the analysis and do not ask again for information answered below.\n\n${clarificationContext}`
+
+    setRefining(true)
+    setError('')
+    try {
+      const response = await apiFetch(`${API_BASE_URL}/api/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requirements: updatedRequirements }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.detail || 'Unable to update the analysis.')
+      setAnalysis(data.analysis)
+      setSelectedAnalysisId(data.analysis_id ?? null)
+      setRequirements(updatedRequirements)
+      setClarificationAnswers({})
+      fetchHistory()
+      fetchDashboardStats()
+    } catch (err) {
+      setError(err.message || 'Unable to update the analysis.')
+    } finally {
+      setRefining(false)
+    }
+  }
 
   // Upload and analyze PDF/DOCX
 
@@ -1475,42 +1521,71 @@ function App() {
 
                 <SectionHeading icon={HelpCircle} title="Clarification Questions" />
 
+                <p className="text-sm text-slate-500 mb-5">
+                  Review the gaps identified by ReqFlow AI. Add client answers below and update the analysis to incorporate them.
+                </p>
+
                 <div className="space-y-4">
-
                   {analysis.clarification_questions?.map((item, index) => (
-
                     <div key={index} className="bg-amber-50/70 border border-amber-100 rounded-xl p-4">
-
-                      <p className="text-sm font-medium text-slate-700">
-
-                        {index + 1}. {item.question}
-
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-800">
+                          {index + 1}. {item.question}
+                        </p>
+                        <span className={`text-xs rounded-full px-2.5 py-1 font-semibold ${
+                          item.priority === 'Critical' ? 'bg-red-100 text-red-700' :
+                          item.priority === 'Important' ? 'bg-amber-100 text-amber-700' :
+                          'bg-slate-100 text-slate-600'
+                        }`}>
+                          {item.priority || 'Important'} priority
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-3">
+                        <strong>Why this matters:</strong> {item.reason}
                       </p>
-
-                      <p className="text-xs text-slate-500 mt-2">
-
-                        Why this matters: {item.reason}
-
-                      </p>
-
+                      {item.current_information && (
+                        <p className="text-xs text-slate-600 mt-2">
+                          <strong>Already provided:</strong> {item.current_information}
+                        </p>
+                      )}
+                      {item.missing_information && (
+                        <p className="text-xs text-amber-800 mt-2">
+                          <strong>Still required:</strong> {item.missing_information}
+                        </p>
+                      )}
+                      <label className="block text-xs font-semibold text-slate-700 mt-4 mb-2">
+                        Client's answer
+                      </label>
+                      <textarea
+                        value={clarificationAnswers[index] || ''}
+                        onChange={(e) => setClarificationAnswers((previous) => ({
+                          ...previous,
+                          [index]: e.target.value
+                        }))}
+                        placeholder="Enter the client's answer..."
+                        rows={2}
+                        className="w-full bg-white border border-amber-200 rounded-lg p-3 text-sm focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 resize-y"
+                      />
                     </div>
-
                   ))}
-
                   {analysis.clarification_questions?.length === 0 && (
-
-                    <p className="text-sm text-slate-500">
-
-                      No clarification questions were identified.
-
+                    <p className="text-sm text-emerald-700 bg-emerald-50 rounded-xl p-4">
+                      No major clarification gaps were identified from the information provided.
                     </p>
-
                   )}
-
                 </div>
 
+                {!!analysis.clarification_questions?.length && (
+                  <button
+                    onClick={handleApplyClarifications}
+                    disabled={refining || !Object.values(clarificationAnswers).some((answer) => answer.trim())}
+                    className="mt-5 w-full flex items-center justify-center gap-2 bg-blue-500 hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl px-5 py-3 text-sm font-semibold"
+                  >
+                    <RefreshCw size={16} className={refining ? 'animate-spin' : ''} />
+                    {refining ? 'Updating Analysis...' : 'Update Analysis With Answers'}
+                  </button>
+                )}
               </div>
-
 
 
               <div className="text-center text-xs text-slate-400 py-4">
