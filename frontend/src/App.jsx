@@ -93,8 +93,10 @@ function App() {
 
   const [statsError, setStatsError] = useState('')
 
-  const [clarificationAnswers, setClarificationAnswers] = useState({})
-  const [refining, setRefining] = useState(false)
+ 
+  const [clarificationSessionId, setClarificationSessionId] = useState(null)
+  const [clarificationUpdateCount, setClarificationUpdateCount] = useState(0)
+  const MAX_CLARIFICATION_UPDATES = 2
 
 
 
@@ -188,11 +190,10 @@ function App() {
 
 
 
-      setAnalysis(data.analysis)
-
-      setSelectedAnalysisId(data.analysis_id ?? null)
-
-      setCurrentView('dashboard')
+       setClarificationSessionId(data.analysis_id ?? null)
+      setClarificationUpdateCount(0)
+      setClarificationAnswers({})
+ 
 
       fetchHistory()
 
@@ -214,6 +215,10 @@ function App() {
 
   // Re-run analysis using answers supplied to clarification questions
   const handleApplyClarifications = async () => {
+    if (clarificationUpdateCount >= MAX_CLARIFICATION_UPDATES) {
+      setError('You have reached the maximum of 2 clarification updates for this analysis.')
+      return
+    }
     const answered = (analysis?.clarification_questions || [])
       .map((item, index) => ({
         question: item.question,
@@ -242,10 +247,12 @@ function App() {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || 'Unable to update the analysis.')
-      setAnalysis(data.analysis)
-      setSelectedAnalysisId(data.analysis_id ?? null)
-      setRequirements(updatedRequirements)
-      setClarificationAnswers({})
+ 
+      setClarificationUpdateCount((previous) => {
+        const next = Math.min(previous + 1, MAX_CLARIFICATION_UPDATES)
+        if (clarificationSessionId) localStorage.setItem(`reqflow_clarification_updates_${clarificationSessionId}`, String(next))
+        return next
+      })
       fetchHistory()
       fetchDashboardStats()
     } catch (err) {
@@ -307,11 +314,10 @@ function App() {
 
 
 
-      setAnalysis(data.analysis)
-
-      setSelectedAnalysisId(data.analysis_id ?? null)
-
-      setCurrentView('dashboard')
+       setClarificationSessionId(data.analysis_id ?? null)
+      setClarificationUpdateCount(0)
+      setClarificationAnswers({})
+ 
 
       fetchHistory()
 
@@ -507,9 +513,10 @@ function App() {
 
       if (!response.ok) throw new Error(data.detail || 'Unable to open saved analysis.')
 
-      setAnalysis(data.analysis.analysis_data)
-
-      setSelectedAnalysisId(analysisId)
+ 
+      setClarificationSessionId(analysisId)
+      setClarificationUpdateCount(Math.min(Number(localStorage.getItem(`reqflow_clarification_updates_${analysisId}`) || 0), MAX_CLARIFICATION_UPDATES))
+      setClarificationAnswers({})
 
       setCurrentView('dashboard')
 
@@ -589,9 +596,10 @@ function App() {
 
     setSelectedFile(null)
 
-    setSelectedAnalysisId(null)
-
-    setCurrentView('dashboard')
+     setClarificationSessionId(null)
+    setClarificationUpdateCount(0)
+    setClarificationAnswers({})
+ 
 
   }
 
@@ -1521,9 +1529,10 @@ function App() {
 
                 <SectionHeading icon={HelpCircle} title="Clarification Questions" />
 
-                <p className="text-sm text-slate-500 mb-5">
-                  Review the gaps identified by ReqFlow AI. Add client answers below and update the analysis to incorporate them.
+                <p className="text-sm text-slate-500 mb-2">
+                  ReqFlow AI focuses on business decisions and client context, not technical implementation questions. You can refine each analysis up to two times.
                 </p>
+                <p className="text-xs text-slate-500 mb-5">Updates used: {clarificationUpdateCount} / {MAX_CLARIFICATION_UPDATES}</p>
 
                 <div className="space-y-4">
                   {analysis.clarification_questions?.map((item, index) => (
@@ -1575,7 +1584,7 @@ function App() {
                   )}
                 </div>
 
-                {!!analysis.clarification_questions?.length && (
+                {!!analysis.clarification_questions?.length && clarificationUpdateCount < MAX_CLARIFICATION_UPDATES && (
                   <button
                     onClick={handleApplyClarifications}
                     disabled={refining || !Object.values(clarificationAnswers).some((answer) => answer.trim())}
@@ -1585,8 +1594,12 @@ function App() {
                     {refining ? 'Updating Analysis...' : 'Update Analysis With Answers'}
                   </button>
                 )}
+                {clarificationUpdateCount >= MAX_CLARIFICATION_UPDATES && (
+                  <p className="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-600">
+                    You have used both clarification updates. This analysis is now finalized. Start a new analysis if the project scope changes.
+                  </p>
+                )}
               </div>
-
 
               <div className="text-center text-xs text-slate-400 py-4">
 
